@@ -1,0 +1,10 @@
+version: 1
+services:
+  app:
+    description: Munder Difflin Electron desktop app on a fresh disposable profile; starts at the onboarding wizard.
+    run: exec ./node_modules/.bin/electron . --no-sandbox --remote-debugging-port="$PORT"
+    ready: { cdp: { url: index.html }, timeout: 120 }
+    reach: cdp
+    display: true
+    env:
+      MD_USER_DATA: "${dir}/userdata"

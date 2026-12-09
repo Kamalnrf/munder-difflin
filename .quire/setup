@@ -1,0 +1,22 @@
+#!/bin/sh
+# Prepare this machine for a Quire Run: system libraries (Linux CI), dependencies,
+# a built app, and the Claude Code CLI the app spawns. Safe to run again.
+set -eu
+
+cd "$(dirname "$0")/.."
+
+if [ "$(uname -s)" = "Linux" ] && command -v apt-get >/dev/null 2>&1; then
+  SUDO=""
+  if [ "$(id -u)" != "0" ]; then
+    SUDO="sudo"
+  fi
+  $SUDO apt-get update -qq
+  $SUDO apt-get install -y -qq xvfb libgtk-3-0t64 libnss3 libgbm1 libasound2t64
+fi
+
+npm ci
+npm run build
+
+if ! command -v claude >/dev/null 2>&1; then
+  npm install --global @anthropic-ai/claude-code
+fi
