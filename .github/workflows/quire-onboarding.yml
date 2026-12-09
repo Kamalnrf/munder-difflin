@@ -1,0 +1,65 @@
+name: Quire · Onboarding
+
+# Standing check that a fresh profile can get through onboarding to the office
+# floor. This is the entry every other Run depends on, so it runs on main itself:
+# on push, nightly, and by hand. Pull-request runs come later, after a few green
+# Runs here; PR changes are covered by quire-verify.yml.
+#
+# Quire starts the app itself from .quire/target.yaml (reach: cdp) on a fresh
+# disposable profile, and stops it afterwards; quire-action runs .quire/setup
+# once per job first. There is no staging or preview deployment to check.
+#
+# Needs the QUIRE_API_TOKEN secret. github-token is deliberately empty and
+# comment is off, for the same reason as in quire-triage.yml: no write-scoped
+# credential should share an environment with a Run.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quire-onboarding-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Quire reads the commits since the Trail's previous Run.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Quire needs Node to run .quire/setup (system libraries, npm ci, build and
+      # the Claude Code CLI); the Run itself starts the app from .quire/target.yaml.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: "Quire: onboarding"
+        uses: quireco/quire-action@v1
+        with:
+          api-token: ${{ secrets.QUIRE_API_TOKEN }}
+          trail: onboarding
+          comment: "false"
+          github-token: ""
+          request: |
+            Check that a fresh profile can complete onboarding and reach the office floor. Follow .quire/runbook.md; the app is started by Quire from .quire/target.yaml — do not start it yourself.
+
+            Checks to keep on this Trail:
+            - Does the wizard offer the Technical audience choice and advance through welcome with its step labels?
+            - Can a typed harness home (/tmp/md-harness) be accepted, with Claude Code shown as installed and selectable as Michael's engine on the orchestrator step?
+            - Does Finish complete onboarding without error, with Share anonymous usage stats turned off on the permissions step?
+            - Does the office floor appear after Finish, showing Michael and the desks?
+
+            Measure to take every Run:
+            - finish_to_office_ms: time from clicking "Finish" to the office floor appearing, in ms, lower is better. Subtract the recorded Finish click timestamp from the recorded timestamp of the first screenshot showing the office floor. (First Runs only build its history — Run 1's number is a starting point, not a verdict.)
